@@ -1,0 +1,16 @@
+[Unit]
+Description=Token consumption meter
+After=network.target
+
+[Service]
+Type=simple
+User=tokenmeter
+Group=tokenmeter
+WorkingDirectory=/opt/token-meter
+ExecStart=/opt/token-meter/token-meter -config /etc/token-meter/config.yaml
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{.Title}} · Token 消耗监测</title>
+  <link rel="stylesheet" href="{{path "/static/app.css"}}">
+</head>
+<body>
+{{if eq .Page "login"}}
+<main class="login-wrap">
+  <section class="card login">
+    <h1>Token 消耗监测</h1>
+    <p class="help">登录后可以查看用量、供应商和调用密钥。</p>
+    {{if .Flash}}<p class="{{if .FlashBad}}bad{{else}}notice{{end}}">{{.Flash}}</p>{{end}}
+    <form class="stack" method="post" action="{{path "/login"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>管理员口令<input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">登录</button>
+    </form>
+  </section>
+</main>
+{{else}}
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Token 消耗监测<span>模型调用经过这里之后，才会进入用量。</span></div>
+    <nav>
+      <a href="{{path "/"}}" {{if eq .Page "overview"}}class="on"{{end}}>概览</a>
+      <a href="{{path "/calls"}}" {{if eq .Page "calls"}}class="on"{{end}}>明细</a>
+      <a href="{{path "/providers"}}" {{if eq .Page "providers"}}class="on"{{end}}>供应商</a>
+      <a href="{{path "/keys"}}" {{if eq .Page "keys"}}class="on"{{end}}>密钥</a>
+      <a href="{{path "/prices"}}" {{if eq .Page "prices"}}class="on"{{end}}>单价</a>
+      <form method="post" action="{{path "/logout"}}">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="ghost" type="submit">退出</button>
+      </form>
+    </nav>
+  </header>
+  {{if .Flash}}<p class="{{if .FlashBad}}bad{{else}}notice{{end}}">{{.Flash}}</p>{{end}}
+  {{if .NewKey}}<p class="keybox">新密钥：<code>{{.NewKey}}</code><br><span class="help">关闭页面后无法再查看明文。</span></p>{{end}}
+
+  {{if eq .Page "overview"}}
+  <section class="grid">
+    <article class="card"><div class="k">今日费用</div><div class="v">{{.TodayCost}}</div></article>
+    <article class="card"><div class="k">今日 Token</div><div class="v">{{.TodayTok}}</div></article>
+    <article class="card"><div class="k">本月费用</div><div class="v">{{.MonthCost}}</div></article>
+    <article class="card"><div class="k">本月调用</div><div class="v">{{.MonthCall}}</div></article>
+  </section>
+  {{if not .HasData}}<p class="help section">还没有调用。先在「供应商」和「单价」里完成配置，再发一把密钥，把业务的接口地址改到本服务。</p>{{end}}
+  <section class="card section">
+    <h2>近 14 天费用</h2>
+    {{range .Days}}
+    <div class="bar"><b>{{.Label}}</b><div class="track"><div class="fill" style="width: {{.Width}}%"></div></div><span>{{.Text}}</span></div>
+    {{end}}
+  </section>
+  <section class="card section">
+    <h2>本月模型</h2>
+    {{if .Models}}{{range .Models}}
+    <div class="bar"><b>{{.Label}}</b><div class="track"><div class="fill" style="width: {{.Width}}%"></div></div><span>{{.Text}}<br><span class="sub">{{.Sub}}</span></span></div>
+    {{end}}{{else}}<p class="empty">本月还没有按模型汇总的数据。</p>{{end}}
+  </section>
+  <section class="card section">
+    <h2>本月功能</h2>
+    {{if .Features}}{{range .Features}}
+    <div class="bar"><b>{{.Label}}</b><div class="track"><div class="fill" style="width: {{.Width}}%"></div></div><span>{{.Text}}<br><span class="sub">{{.Sub}}</span></span></div>
+    {{end}}{{else}}<p class="empty">请求头 X-Feature 或密钥上的默认功能，会出现在这里。</p>{{end}}
+  </section>
+  <section class="card section">
+    <h2>最近调用</h2>
+    {{template "events" .}}
+  </section>
+  <p class="help">本页每 20 秒刷新一次。</p>
+  <meta http-equiv="refresh" content="20">
+  {{end}}
+
+  {{if eq .Page "calls"}}
+  <section class="card">
+    <h2>最近 100 次</h2>
+    {{template "events" .}}
+  </section>
+  {{end}}
+
+  {{if eq .Page "providers"}}
+  <section class="card">
+    <h2>添加或更新供应商</h2>
+    <p class="help">根地址不要带 /v1。同名再次保存会更新地址；密钥留空则保留原来的密钥。</p>
+    <form class="stack" method="post" action="{{path "/providers"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>名称<input name="name" required placeholder="deepseek"></label>
+      <label>根地址<input name="base_url" required placeholder="https://api.deepseek.com"></label>
+      <label>供应商密钥<input name="api_key" type="password" autocomplete="off" placeholder="sk-..."></label>
+      <button type="submit">保存</button>
+    </form>
+  </section>
+  <section class="card section scroll">
+    <h2>已添加</h2>
+    {{if .Providers}}
+    <table>
+      <tr><th>名称</th><th>根地址</th><th>密钥</th><th>状态</th><th></th></tr>
+      {{range .Providers}}
+      <tr>
+        <td>{{.Name}}</td><td>{{.BaseURL}}</td><td>{{.Last4}}</td>
+        <td>{{if .Enabled}}启用{{else}}停用{{end}}</td>
+        <td>
+          <form method="post" action="{{path "/providers/toggle"}}">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="ghost" type="submit">{{if .Enabled}}停用{{else}}启用{{end}}</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </table>
+    {{else}}<p class="empty">还没有供应商。</p>{{end}}
+  </section>
+  {{end}}
+
+  {{if eq .Page "keys"}}
+  <section class="card">
+    <h2>发放调用密钥</h2>
+    <p class="help">业务使用这里生成的 tm- 密钥，而不是供应商密钥。月预算填 0 表示不限制，单位与配置里的货币一致。</p>
+    {{if .Providers}}
+    <form class="stack" method="post" action="{{path "/keys"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>名称<input name="name" required placeholder="日报摘要"></label>
+      <label>供应商
+        <select name="provider_id">
+          {{range .Providers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label>默认功能<input name="feature" placeholder="summary"></label>
+      <label>月预算<input name="budget" value="0" inputmode="decimal"></label>
+      <button type="submit">生成密钥</button>
+    </form>
+    {{else}}<p class="empty">先添加一个供应商。</p>{{end}}
+  </section>
+  <section class="card section scroll">
+    <h2>已发放</h2>
+    {{if .Keys}}
+    <table>
+      <tr><th>名称</th><th>前缀</th><th>供应商</th><th>功能</th><th>本月已用</th><th>月预算</th><th>状态</th><th></th></tr>
+      {{range .Keys}}
+      <tr>
+        <td>{{.Name}}</td><td>{{.Prefix}}</td><td>{{.Provider}}</td><td>{{.Feature}}</td>
+        <td>{{.Spend}}</td><td>{{.Budget}}</td>
+        <td>{{if .Enabled}}启用{{else}}停用{{end}}</td>
+        <td>
+          <form method="post" action="{{path "/keys/toggle"}}">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="ghost" type="submit">{{if .Enabled}}停用{{else}}启用{{end}}</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </table>
+    {{else}}<p class="empty">还没有密钥。</p>{{end}}
+  </section>
+  {{end}}
+
+  {{if eq .Page "prices"}}
+  <section class="card">
+    <h2>填写每百万 token 的单价</h2>
+    <p class="help">金额用配置里的货币。模型名填 * 时，作为该供应商的默认单价。缓存单价留空或填 0，表示缓存 token 按输入单价计算。推理 token 已经包含在输出里，不要单独加价。</p>
+    {{if .Providers}}
+    <form class="stack" method="post" action="{{path "/prices"}}">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>供应商
+        <select name="provider_id">
+          {{range .Providers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label>模型<input name="model" required placeholder="deepseek-chat 或 *"></label>
+      <label>输入单价<input name="input" required inputmode="decimal" placeholder="2"></label>
+      <label>输出单价<input name="output" required inputmode="decimal" placeholder="8"></label>
+      <label>缓存读取单价<input name="cache" inputmode="decimal" placeholder="0"></label>
+      <button type="submit">保存单价</button>
+    </form>
+    {{else}}<p class="empty">先添加一个供应商。</p>{{end}}
+  </section>
+  <section class="card section scroll">
+    <h2>已保存</h2>
+    {{if .Prices}}
+    <table>
+      <tr><th>供应商</th><th>模型</th><th>输入 / 百万</th><th>输出 / 百万</th><th>缓存 / 百万</th></tr>
+      {{range .Prices}}
+      <tr><td>{{.Provider}}</td><td>{{.Model}}</td><td>{{.Input}}</td><td>{{.Output}}</td><td>{{.Cache}}</td></tr>
+      {{end}}
+    </table>
+    {{else}}<p class="empty">还没有单价。没有单价的调用仍会记录 token，费用记为 0。</p>{{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+</body>
+</html>
+
+{{define "events"}}
+<div class="scroll">
+{{if .Events}}
+<table>
+  <tr><th>时间</th><th>状态</th><th>密钥</th><th>功能</th><th>用户</th><th>供应商</th><th>模型</th><th>输入</th><th>输出</th><th>缓存</th><th>推理</th><th>费用</th><th>耗时</th><th>说明</th></tr>
+  {{range .Events}}
+  <tr>
+    <td>{{.Time}}</td>
+    <td><span class="tag {{.Kind}}">{{.Status}}</span></td>
+    <td>{{.Key}}</td><td>{{.Feature}}</td><td>{{.User}}</td><td>{{.Provider}}</td><td>{{.Model}}</td>
+    <td>{{.Prompt}}</td><td>{{.Completion}}</td><td>{{.Cached}}</td><td>{{.Reasoning}}</td>
+    <td>{{.Cost}}</td><td>{{.Latency}}</td><td>{{.Error}}</td>
+  </tr>
+  {{end}}
+</table>
+{{else}}<p class="empty">还没有调用记录。</p>{{end}}
+</div>
+{{end}}

@@ -1,0 +1,29 @@
+# 复制本文件为 config.yaml 后填写。config.yaml 含口令，不要提交到 Git。
+
+# 监听地址。前面还有 Nginx 时填 127.0.0.1:8787；程序直接对外时填 0.0.0.0:8787
+listen: "0.0.0.0:8787"
+
+# 页面和接口的路径前缀。用独立端口访问就留空；挂在网站子路径下时填 /token-meter
+base_path: ""
+
+# 看板按这个时区切分今天、本月和每小时汇总
+timezone: Asia/Shanghai
+
+# 单价和费用使用的货币，只影响显示。常见填 CNY 或 USD
+currency: CNY
+
+# 后台登录口令，至少 8 位，不要沿用下面的占位文字
+admin_password: "please-change-me"
+
+# 登录会话的随机串，至少 16 位
+session_secret: "please-change-this-secret"
+
+# 等待上游模型返回的最长时间，秒
+proxy_timeout_seconds: 900
+
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: token_meter
+  password: "数据库密码"
+  database: token_meter
